@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { db } from '../firebaseConfig';
 import { collection, onSnapshot, query, where, getDoc, doc, updateDoc, increment } from 'firebase/firestore';
-import { FaList, FaArrowsAltH, FaStar } from 'react-icons/fa';
+import { FaList, FaArrowsAltH, FaStar, FaPlay, FaPause, FaTimes, FaExpand } from 'react-icons/fa';
 import VideoComponent from './VideoComponent';
 import Chat from './Chat';
 import CommentCount from './CommentCount';
@@ -9,10 +9,6 @@ import Cadran from './Cadran';
 import Map from './Map';
 import Notification from './Notification';
 import './Home.css';
-
-
-
-
 
 const Home = () => {
   const [uploads, setUploads] = useState([]);
@@ -27,10 +23,13 @@ const Home = () => {
   const [likedUploads, setLikedUploads] = useState({});
   const [showModal, setShowModal] = useState(false);
   const [currentUpload, setCurrentUpload] = useState(null);
-  const [colors] = useState({ bg: 'bg-gray-100', text: 'text-gray-800' });
+  const [colors] = useState({ bg: 'bg-gradient-to-br from-gray-50 to-gray-100', text: 'text-gray-800' });
   const [showContent, setShowContent] = useState(false);
   const [videoUrl, setVideoUrl] = useState('');
   const [userLocations, setUserLocations] = useState({});
+  const [playingVideo, setPlayingVideo] = useState(null);
+  const [fullscreenVideo, setFullscreenVideo] = useState(null);
+  const videoRefs = useRef({});
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
@@ -182,9 +181,13 @@ const Home = () => {
   };
 
   const renderSocialButtons = (upload) => (
-    <div className="flex space-x-2 mt-2">
-      <button onClick={() => openShareModal(upload)} className="flex items-center text-blue-500 hover:text-blue-700">
-        <i className="fas fa-share mr-1"></i> Partager
+    <div className="flex space-x-3 mt-3">
+      <button 
+        onClick={() => openShareModal(upload)} 
+        className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg"
+      >
+        <i className="fas fa-share"></i>
+        <span className="text-sm font-medium">Partager</span>
       </button>
     </div>
   );
@@ -241,62 +244,111 @@ const Home = () => {
     }
   };
 
+  const toggleVideoPlay = (uploadId) => {
+    if (playingVideo === uploadId) {
+      setPlayingVideo(null);
+    } else {
+      setPlayingVideo(uploadId);
+    }
+  };
+
+  const toggleFullscreen = (uploadId) => {
+    if (fullscreenVideo === uploadId) {
+      setFullscreenVideo(null);
+    } else {
+      setFullscreenVideo(uploadId);
+    }
+  };
+
   const renderVerticalList = () => {
     return filteredUploads.map(upload => (
-      <div key={upload.id} className="rounded-lg p-4 border border-gray-200 shadow-md hover:border-blue-500 transition">
-        <h2 className="font-bold text-lg">{upload.title}</h2>
-        <p className="text-sm text-gray-600">{upload.description}</p>
-        <CommentCount uploadId={upload.id} />
-        <div className="flex items-center space-x-2 mt-2">
-          <img
-            src={userProfiles[upload.userId]?.profilePhotoUrl || 'default-profile.png'}
-            alt="Profile"
-            className="w-8 h-8 rounded-full"
-          />
-          <p className="text-sm text-gray-700">{userProfiles[upload.userId]?.displayName || 'Inconnu'}</p>
+      <div 
+        key={upload.id} 
+        className="bg-white rounded-2xl p-6 border border-gray-200 shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1"
+      >
+        <div className="flex items-start justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <img
+              src={userProfiles[upload.userId]?.profilePhotoUrl || 'default-profile.png'}
+              alt="Profile"
+              className="w-12 h-12 rounded-full object-cover ring-2 ring-red-500 ring-offset-2"
+            />
+            <div>
+              <p className="font-semibold text-gray-800">{userProfiles[upload.userId]?.displayName || 'Inconnu'}</p>
+              <p className="text-xs text-gray-500">Il y a quelques instants</p>
+            </div>
+          </div>
+          <CommentCount uploadId={upload.id} />
         </div>
-        <button
-          onClick={() => handleLike(upload)}
-          className={`mt-2 text-lg ${likedUploads[upload.id] ? 'text-red-500' : 'text-gray-500'} hover:scale-110 transition-transform`}
-          disabled={likedUploads[upload.id]}
-        >
-          <i className={`fas fa-heart ${likedUploads[upload.id] ? 'text-red-500' : ''}`}></i> {upload.likes || 0}
-        </button>
-        {renderSocialButtons(upload)}
-        {upload.videoUrl && (
-          <VideoComponent videoUrl={upload.videoUrl} />
-        )}
-        {upload.imageUrl && (
-          <img
-            src={upload.imageUrl}
-            alt="Uploaded"
-            className="w-full mt-2 rounded-lg"
-          />
-        )}
-        {upload.pdfUrl && (
-          <a
-            href={upload.pdfUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-500 mt-2 block"
+
+        <h2 className="font-bold text-xl mb-2 text-gray-900">{upload.title}</h2>
+        <p className="text-sm text-gray-600 mb-4 line-clamp-2">{upload.description}</p>
+
+        {/* Media Container */}
+        <div className="relative mb-4 rounded-xl overflow-hidden bg-gray-100">
+          {upload.videoUrl && (
+            <div className="relative aspect-video">
+              <VideoComponent videoUrl={upload.videoUrl} />
+            </div>
+          )}
+          
+          {upload.imageUrl && (
+            <img
+              src={upload.imageUrl}
+              alt="Uploaded"
+              className="w-full h-auto max-h-96 object-cover"
+            />
+          )}
+          
+          {upload.pdfUrl && (
+            <a
+              href={upload.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-3 py-8 bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700 transition-all duration-300"
+            >
+              <i className="fas fa-file-pdf text-3xl"></i>
+              <span className="font-semibold">Ouvrir le PDF</span>
+            </a>
+          )}
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
+          <button
+            onClick={() => handleLike(upload)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-110 ${
+              likedUploads[upload.id] 
+                ? 'bg-red-50 text-red-500' 
+                : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500'
+            }`}
+            disabled={likedUploads[upload.id]}
           >
-            <i className="fas fa-file-pdf"></i> Voir le PDF
-          </a>
-        )}
+            <i className={`fas fa-heart text-lg ${likedUploads[upload.id] ? 'animate-pulse' : ''}`}></i>
+            <span className="font-semibold">{upload.likes || 0}</span>
+          </button>
+          
+          {renderSocialButtons(upload)}
+        </div>
+
         <button
           onClick={() => toggleDetails(upload.id)}
-          className="mt-2 text-blue-600 hover:underline"
+          className="w-full py-2 text-blue-600 hover:text-blue-700 font-medium hover:bg-blue-50 rounded-lg transition-all duration-300"
         >
-          {expandedItems[upload.id] ? 'Cacher Détails' : 'Voir Détails'}
+          {expandedItems[upload.id] ? '▲ Cacher Détails' : '▼ Voir Détails'}
         </button>
+        
         {expandedItems[upload.id] && (
-          <div className="mt-2">
-            <p className="text-gray-800">{upload.textContent}</p>
+          <div className="mt-4 p-4 bg-gray-50 rounded-lg">
+            <p className="text-gray-700 whitespace-pre-wrap">{upload.textContent}</p>
+            <div className="mt-4">
+              <Map locations={userLocations} highlightedUserId={upload.userId} />
+            </div>
           </div>
         )}
-        <Chat uploadId={upload.id} user={user} />
-        <div className="mt-2">
-          <Map locations={userLocations} highlightedUserId={upload.userId} />
+        
+        <div className="mt-4">
+          <Chat uploadId={upload.id} user={user} />
         </div>
       </div>
     ));
@@ -307,100 +359,233 @@ const Home = () => {
   };
 
   return (
-    <div className={`container mx-auto p-4 ${colors.bg} ${colors.text} transition-all duration-300`}>
-      <div className="flex justify-between items-center mb-4">
-        <Cadran />
-        <div className="flex space-x-2">
-          <FaStar className="text-yellow-500 animate-spin-slow" />
-          <FaStar className="text-yellow-500 animate-spin-slow" />
-          <FaStar className="text-yellow-500 animate-spin-slow" />
-        </div>
-        <Notification user={user} navigateToChat={navigateToChat} />
-      </div>
-      <input
-        type="text"
-        value={searchTerm}
-        onChange={(e) => handleSearch(e.target.value)}
-        placeholder="Rechercher des uploads..."
-        className="border p-2 mb-4 w-full rounded-lg"
-      />
-      <div className="text-center p-4 mb-4 bg-white rounded-lg shadow-lg">
-        {uploads.length > 0 && (
-          <div onClick={() => handleBannerClick(uploads[bannerIndex])} className="cursor-pointer">
-            <h2 className="text-2xl font-bold">{uploads[bannerIndex]?.title}</h2>
-            <p>{uploads[bannerIndex]?.description}</p>
-          </div>
-        )}
-      </div>
-      {showContent && currentUpload && (
-        <div className="mb-4">
-          {currentUpload.videoUrl && <VideoComponent videoUrl={videoUrl} />}
-          <Chat uploadId={currentUpload.id} user={user} />
-        </div>
-      )}
-      <div className="bg-white rounded-lg p-4 mb-4 max-h-96 overflow-y-auto shadow-lg">
-        <div className="flex items-center mb-4">
-          <FaList className="text-xl mr-2" />
-          <h2 className="text-xl font-bold">Liste Verticale</h2>
-        </div>
-        <div className="space-y-4">
-          {renderVerticalList()}
-        </div>
-      </div>
-      <div className="rounded-lg p-4 mb-4 bg-white shadow-lg">
-        <div className="flex items-center mb-4">
-          <FaArrowsAltH className="text-xl mr-2" />
-          <h2 className="text-xl font-bold">Histoires Vidéo</h2>
-        </div>
-        <div className="flex overflow-x-auto space-x-4">
-          {filteredUploads.filter(upload => upload.videoUrl).map(upload => (
-            <div key={upload.id} className="rounded-lg p-2 w-64 flex-shrink-0 transform hover:scale-105 transition-transform shadow-md">
-              <VideoComponent videoUrl={upload.videoUrl} />
-              <div className="flex items-center justify-between mt-2">
-                <h2 className="text-sm font-bold">{upload.title}</h2>
-                <button
-                  onClick={() => handleLike(upload)}
-                  className={`text-lg ${likedUploads[upload.id] ? 'text-red-500' : 'text-gray-500'} hover:scale-110 transition-transform`}
-                >
-                  <i className={`fas fa-heart ${likedUploads[upload.id] ? 'text-red-500' : ''}`}></i> {upload.likes || 0}
-                </button>
-              </div>
-              {renderSocialButtons(upload)}
+    <div className={`min-h-screen ${colors.bg} ${colors.text} transition-all duration-300 pb-24 md:pl-24`}>
+      {/* Header Section */}
+      <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-lg shadow-md">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+            <Cadran />
+            <div className="flex space-x-2">
+              <FaStar className="text-yellow-500 text-2xl animate-pulse" style={{ animationDelay: '0s' }} />
+              <FaStar className="text-yellow-500 text-2xl animate-pulse" style={{ animationDelay: '0.2s' }} />
+              <FaStar className="text-yellow-500 text-2xl animate-pulse" style={{ animationDelay: '0.4s' }} />
             </div>
-          ))}
+            <Notification user={user} navigateToChat={navigateToChat} />
+          </div>
         </div>
       </div>
 
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center">
-          <div className="bg-white p-6 rounded-lg shadow-lg max-w-sm w-full mx-4">
-            <h2 className="text-xl font-bold mb-4">Partager cet Upload</h2>
-            <div className="flex flex-wrap justify-center space-x-2">
-              <button onClick={() => shareLink('facebook')} className="text-blue-600 hover:text-blue-800">
-                <i className="fab fa-facebook"></i> Facebook
-              </button>
-              <button onClick={() => shareLink('twitter')} className="text-blue-400 hover:text-blue-600">
-                <i className="fab fa-twitter"></i> Twitter
-              </button>
-              <button onClick={() => shareLink('instagram')} className="text-pink-500 hover:text-pink-700">
-                <i className="fab fa-instagram"></i> Instagram
-              </button>
-              <button onClick={() => shareLink('whatsapp')} className="text-green-500 hover:text-green-700">
-                <i className="fab fa-whatsapp"></i> WhatsApp
-              </button>
-              <button onClick={() => shareLink('tiktok')} className="text-black hover:text-gray-700">
-                <i className="fab fa-tiktok"></i> TikTok
-              </button>
-            </div>
-            <button
-              onClick={() => setShowModal(false)}
-              className="mt-4 text-red-500 hover:text-red-700"
+      <div className="container mx-auto px-4 py-6">
+        {/* Search Bar */}
+        <div className="relative mb-6">
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="🔍 Rechercher des uploads..."
+            className="w-full px-6 py-4 rounded-2xl border-2 border-gray-200 focus:border-red-500 focus:ring-4 focus:ring-red-100 transition-all duration-300 text-lg shadow-lg"
+          />
+        </div>
+
+        {/* Banner Section */}
+        <div className="mb-8 bg-gradient-to-br from-red-500 via-red-600 to-red-700 rounded-3xl shadow-2xl overflow-hidden transform hover:scale-[1.02] transition-all duration-500">
+          {uploads.length > 0 && (
+            <div 
+              onClick={() => handleBannerClick(uploads[bannerIndex])} 
+              className="cursor-pointer p-8 md:p-12 text-white relative"
             >
-              Fermer
-            </button>
+              <div className="absolute inset-0 bg-black/20"></div>
+              <div className="relative z-10">
+                <h2 className="text-3xl md:text-5xl font-bold mb-4 drop-shadow-lg">{uploads[bannerIndex]?.title}</h2>
+                <p className="text-lg md:text-xl opacity-90 drop-shadow-md">{uploads[bannerIndex]?.description}</p>
+              </div>
+              <div className="absolute bottom-4 right-4 flex gap-2">
+                {uploads.map((_, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`w-3 h-3 rounded-full transition-all duration-300 ${
+                      idx === bannerIndex ? 'bg-white w-8' : 'bg-white/50'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Content Display */}
+        {showContent && currentUpload && (
+          <div className="mb-8 bg-white rounded-2xl shadow-xl overflow-hidden">
+            {currentUpload.videoUrl && (
+              <div className="aspect-video">
+                <VideoComponent videoUrl={videoUrl} />
+              </div>
+            )}
+            <div className="p-6">
+              <Chat uploadId={currentUpload.id} user={user} />
+            </div>
+          </div>
+        )}
+
+        {/* Vertical List Section */}
+        <div className="bg-white rounded-3xl shadow-xl mb-8 overflow-hidden">
+          <div className="bg-gradient-to-r from-red-500 to-red-600 p-6">
+            <div className="flex items-center gap-3 text-white">
+              <FaList className="text-2xl" />
+              <h2 className="text-2xl font-bold">Fil d'Actualité</h2>
+            </div>
+          </div>
+          <div className="p-6 max-h-[800px] overflow-y-auto custom-scrollbar">
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+              {renderVerticalList()}
+            </div>
+          </div>
+        </div>
+
+        {/* Stories Section */}
+        <div className="bg-white rounded-3xl shadow-xl overflow-hidden">
+          <div className="bg-gradient-to-r from-red-500 to-red-600 p-6">
+            <div className="flex items-center gap-3 text-white">
+              <FaArrowsAltH className="text-2xl" />
+              <h2 className="text-2xl font-bold">Stories Vidéo</h2>
+            </div>
+          </div>
+          <div className="p-6">
+            <div className="flex overflow-x-auto gap-6 pb-4 custom-scrollbar">
+              {filteredUploads.filter(upload => upload.videoUrl).map(upload => (
+                <div 
+                  key={upload.id} 
+                  className="flex-shrink-0 w-72 bg-gray-50 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300"
+                >
+                  <div className="relative aspect-video bg-black">
+                    <VideoComponent videoUrl={upload.videoUrl} />
+                  </div>
+                  <div className="p-4">
+                    <h2 className="font-bold text-lg mb-3 truncate">{upload.title}</h2>
+                    <div className="flex items-center justify-between">
+                      <button
+                        onClick={() => handleLike(upload)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all duration-300 transform hover:scale-110 ${
+                          likedUploads[upload.id] 
+                            ? 'bg-red-50 text-red-500' 
+                            : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500'
+                        }`}
+                      >
+                        <i className={`fas fa-heart ${likedUploads[upload.id] ? 'animate-pulse' : ''}`}></i>
+                        <span className="font-semibold">{upload.likes || 0}</span>
+                      </button>
+                    </div>
+                    {renderSocialButtons(upload)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Share Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex justify-center items-center z-50 p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full mx-4 transform scale-100 animate-scale-in">
+            <div className="bg-gradient-to-r from-red-500 to-red-600 p-6 rounded-t-3xl">
+              <div className="flex items-center justify-between text-white">
+                <h2 className="text-2xl font-bold">Partager</h2>
+                <button
+                  onClick={() => setShowModal(false)}
+                  className="p-2 hover:bg-white/20 rounded-full transition-all duration-300"
+                >
+                  <FaTimes className="text-xl" />
+                </button>
+              </div>
+            </div>
+            <div className="p-6">
+              <div className="grid grid-cols-2 gap-4">
+                <button 
+                  onClick={() => shareLink('facebook')} 
+                  className="flex flex-col items-center gap-3 p-4 bg-blue-50 hover:bg-blue-100 rounded-2xl transition-all duration-300 transform hover:scale-105"
+                >
+                  <i className="fab fa-facebook text-4xl text-blue-600"></i>
+                  <span className="font-medium text-blue-600">Facebook</span>
+                </button>
+                <button 
+                  onClick={() => shareLink('twitter')} 
+                  className="flex flex-col items-center gap-3 p-4 bg-sky-50 hover:bg-sky-100 rounded-2xl transition-all duration-300 transform hover:scale-105"
+                >
+                  <i className="fab fa-twitter text-4xl text-sky-500"></i>
+                  <span className="font-medium text-sky-500">Twitter</span>
+                </button>
+                <button 
+                  onClick={() => shareLink('instagram')} 
+                  className="flex flex-col items-center gap-3 p-4 bg-pink-50 hover:bg-pink-100 rounded-2xl transition-all duration-300 transform hover:scale-105"
+                >
+                  <i className="fab fa-instagram text-4xl text-pink-600"></i>
+                  <span className="font-medium text-pink-600">Instagram</span>
+                </button>
+                <button 
+                  onClick={() => shareLink('whatsapp')} 
+                  className="flex flex-col items-center gap-3 p-4 bg-green-50 hover:bg-green-100 rounded-2xl transition-all duration-300 transform hover:scale-105"
+                >
+                  <i className="fab fa-whatsapp text-4xl text-green-600"></i>
+                  <span className="font-medium text-green-600">WhatsApp</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
+
+      <style jsx>{`
+        @keyframes fade-in {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes scale-in {
+          from { 
+            transform: scale(0.9);
+            opacity: 0;
+          }
+          to { 
+            transform: scale(1);
+            opacity: 1;
+          }
+        }
+
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out;
+        }
+
+        .animate-scale-in {
+          animation: scale-in 0.3s ease-out;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: #f1f1f1;
+          border-radius: 10px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: linear-gradient(to bottom, #ef4444, #dc2626);
+          border-radius: 10px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: linear-gradient(to bottom, #dc2626, #b91c1c);
+        }
+
+        .line-clamp-2 {
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+      `}</style>
     </div>
   );
 };
