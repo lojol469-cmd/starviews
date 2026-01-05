@@ -6,6 +6,5 @@ colorTo: gray
 sdk: docker
 pinned: false
 ---
-
-# Starviews PWA
-Application React hébergée avec Docker sur Hugging Face.
+# Starviews
+Application React via Docker.
